@@ -4,7 +4,10 @@ const STORAGE_KEYS = {
   RESERVATIONS: 'olive_ember_reservations_v1',
   FEEDBACK: 'olive_ember_feedback_v1',
   MESSAGES: 'olive_ember_messages_v1',
+  BLOCKED_TABLES: 'olive_ember_blocked_tables_v1',
 }
+
+export const RESTAURANT_AREAS = ['Main Dining', 'VIP Room', 'Event Hall']
 
 export const TIME_SLOTS = [
   '11:30',
@@ -26,16 +29,20 @@ export const RESERVATION_STATUSES = [
 ]
 
 export const RESTAURANT_TABLES = [
-  { number: 'T1', name: 'Window Alcove 1', capacity: 2, zone: 'Window', description: 'Intimate corner table overlooking the courtyard.' },
-  { number: 'T2', name: 'Window Alcove 2', capacity: 2, zone: 'Window', description: 'Bright two-top with warm evening candlelight.' },
-  { number: 'T3', name: 'Main Hall 3', capacity: 4, zone: 'Main Dining', description: 'Classic oak dining table near the open hearth.' },
-  { number: 'T4', name: 'Main Hall 4', capacity: 4, zone: 'Main Dining', description: 'Central dining table ideal for family or friends.' },
-  { number: 'T5', name: 'Garden Patio 5', capacity: 4, zone: 'Garden Patio', description: 'Breezy terrace seating surrounded by olive trees.' },
-  { number: 'T6', name: 'Garden Patio 6', capacity: 6, zone: 'Garden Patio', description: 'Spacious outdoor table under string lights.' },
-  { number: 'T7', name: 'Main Hall 7', capacity: 6, zone: 'Main Dining', description: 'Generous booth-style seating in the main hall.' },
-  { number: 'T8', name: 'Private Alcove 8', capacity: 8, zone: 'Private Alcove', description: 'Semi-private dining area for celebrations.' },
-  { number: 'T9', name: "Chef's Counter 9", capacity: 2, zone: "Chef's Counter", description: 'Front-row seats facing our wood-fired kitchen.' },
-  { number: 'T10', name: 'Grand Table 10', capacity: 10, zone: 'Private Dining', description: 'Full private dining room for group banquets.' },
+  { number: 'T1', name: 'Window Alcove 1', capacity: 2, zone: 'Window', area: 'Main Dining', shape: 'round', description: 'Intimate corner table overlooking the courtyard.' },
+  { number: 'T2', name: 'Window Alcove 2', capacity: 2, zone: 'Window', area: 'Main Dining', shape: 'round', description: 'Bright two-top with warm evening candlelight.' },
+  { number: 'T3', name: 'Main Hall 3', capacity: 4, zone: 'Main Dining', area: 'Main Dining', shape: 'square', description: 'Classic oak dining table near the open hearth.' },
+  { number: 'T4', name: 'Main Hall 4', capacity: 4, zone: 'Main Dining', area: 'Main Dining', shape: 'square', description: 'Central dining table ideal for family or friends.' },
+  { number: 'T7', name: 'Main Hall 7', capacity: 6, zone: 'Main Dining', area: 'Main Dining', shape: 'rectangle', description: 'Generous booth-style seating in the main hall.' },
+  { number: 'T9', name: "Chef's Counter 9", capacity: 2, zone: "Chef's Counter", area: 'Main Dining', shape: 'round', description: 'Front-row seats facing our wood-fired kitchen.' },
+  { number: 'T5', name: 'Garden Patio 5', capacity: 4, zone: 'Garden Patio', area: 'VIP Room', shape: 'square', description: 'Breezy terrace seating surrounded by olive trees.' },
+  { number: 'T6', name: 'Garden Patio 6', capacity: 6, zone: 'Garden Patio', area: 'VIP Room', shape: 'rectangle', description: 'Spacious outdoor table under string lights.' },
+  { number: 'T8', name: 'Private Alcove 8', capacity: 8, zone: 'Private Alcove', area: 'VIP Room', shape: 'rectangle', description: 'Semi-private dining area for celebrations.' },
+  { number: 'T11', name: 'Velvet Lounge 11', capacity: 4, zone: 'VIP Lounge', area: 'VIP Room', shape: 'round', description: 'Cozy round VIP table with sommelier service.' },
+  { number: 'T10', name: 'Grand Table 10', capacity: 10, zone: 'Private Dining', area: 'Event Hall', shape: 'rectangle', description: 'Full private dining room for group banquets.' },
+  { number: 'T12', name: 'Banquet Round 12', capacity: 6, zone: 'Event Hall', area: 'Event Hall', shape: 'round', description: 'Circular banquet table for group gatherings.' },
+  { number: 'T13', name: 'Banquet Round 13', capacity: 6, zone: 'Event Hall', area: 'Event Hall', shape: 'round', description: 'Circular banquet table near the stage.' },
+  { number: 'T14', name: 'Terrace Long 14', capacity: 8, zone: 'Event Hall', area: 'Event Hall', shape: 'rectangle', description: 'Long communal table for private events.' },
 ]
 
 export function getTodayISO() {
@@ -185,6 +192,7 @@ function loadOrSeed(key, seedFactory) {
 const reservations = ref(loadOrSeed(STORAGE_KEYS.RESERVATIONS, createSampleReservations))
 const feedbackList = ref(loadOrSeed(STORAGE_KEYS.FEEDBACK, createSampleFeedback))
 const contactMessages = ref(loadOrSeed(STORAGE_KEYS.MESSAGES, createSampleMessages))
+const blockedTables = ref(loadOrSeed(STORAGE_KEYS.BLOCKED_TABLES, () => ({})))
 
 function saveReservations() {
   localStorage.setItem(STORAGE_KEYS.RESERVATIONS, JSON.stringify(reservations.value))
@@ -196,6 +204,10 @@ function saveFeedback() {
 
 function saveMessages() {
   localStorage.setItem(STORAGE_KEYS.MESSAGES, JSON.stringify(contactMessages.value))
+}
+
+function saveBlockedTables() {
+  localStorage.setItem(STORAGE_KEYS.BLOCKED_TABLES, JSON.stringify(blockedTables.value))
 }
 
 export function useReservationStore() {
@@ -238,14 +250,89 @@ export function useReservationStore() {
     return (sum / feedbackList.value.length).toFixed(1)
   })
 
+  function isTableBlocked(tableNumber, date) {
+    const list = blockedTables.value[date]
+    return Array.isArray(list) && list.includes(tableNumber)
+  }
+
+  function setTableBlocked(tableNumber, date, blocked) {
+    const current = Array.isArray(blockedTables.value[date]) ? [...blockedTables.value[date]] : []
+    if (blocked) {
+      if (!current.includes(tableNumber)) {
+        current.push(tableNumber)
+      }
+      blockedTables.value = { ...blockedTables.value, [date]: current }
+    } else {
+      const next = current.filter((t) => t !== tableNumber)
+      const updated = { ...blockedTables.value }
+      if (next.length > 0) {
+        updated[date] = next
+      } else {
+        delete updated[date]
+      }
+      blockedTables.value = updated
+    }
+    saveBlockedTables()
+  }
+
+  function toggleBlockTable(tableNumber, date) {
+    setTableBlocked(tableNumber, date, !isTableBlocked(tableNumber, date))
+  }
+
+  function getTableReservation(tableNumber, date, time = null) {
+    const priority = { Seated: 3, Confirmed: 2, Pending: 1 }
+    const matching = reservations.value.filter(
+      (r) =>
+        r.tableNumber === tableNumber &&
+        r.date === date &&
+        (!time || r.time === time) &&
+        r.status !== 'Cancelled' &&
+        r.status !== 'Completed'
+    )
+    if (matching.length === 0) return null
+    return [...matching].sort((a, b) => (priority[b.status] || 0) - (priority[a.status] || 0))[0]
+  }
+
+  function getTableFloorStatus(tableNumber, date, time = null) {
+    if (isTableBlocked(tableNumber, date)) return 'Blocked'
+    const res = getTableReservation(tableNumber, date, time)
+    if (!res) return 'Free'
+    if (res.status === 'Seated') return 'Checked-in'
+    if (res.status === 'Confirmed') return 'Confirmed'
+    if (res.status === 'Pending') return 'Reservation'
+    return 'Free'
+  }
+
+  function assignReservationToTable(reservationId, tableNumber) {
+    const target = reservations.value.find((r) => r.id === reservationId)
+    if (!target) return false
+    target.tableNumber = tableNumber
+    saveReservations()
+    return true
+  }
+
+  function releaseTable(tableNumber, date, time = null) {
+    const active = getTableReservation(tableNumber, date, time)
+    if (active) {
+      active.status = active.status === 'Seated' ? 'Completed' : 'Cancelled'
+      saveReservations()
+    }
+    if (isTableBlocked(tableNumber, date)) {
+      setTableBlocked(tableNumber, date, false)
+    }
+    return true
+  }
+
   function isTableReserved(tableNumber, date, time, excludeId = null) {
+    if (isTableBlocked(tableNumber, date)) return true
     return reservations.value.some(
       (r) =>
         r.id !== excludeId &&
         r.tableNumber === tableNumber &&
         r.date === date &&
         r.time === time &&
-        r.status !== 'Cancelled'
+        r.status !== 'Cancelled' &&
+        r.status !== 'Completed'
     )
   }
 
@@ -354,9 +441,11 @@ export function useReservationStore() {
     reservations.value = createSampleReservations()
     feedbackList.value = createSampleFeedback()
     contactMessages.value = createSampleMessages()
+    blockedTables.value = {}
     saveReservations()
     saveFeedback()
     saveMessages()
+    saveBlockedTables()
   }
 
   return {
@@ -364,6 +453,7 @@ export function useReservationStore() {
     reservations,
     feedbackList,
     contactMessages,
+    blockedTables,
     totalReservations,
     todayReservations,
     activeTodayReservationsCount,
@@ -371,6 +461,13 @@ export function useReservationStore() {
     availableTablesTodayCount,
     recentReservations,
     averageRating,
+    isTableBlocked,
+    setTableBlocked,
+    toggleBlockTable,
+    getTableReservation,
+    getTableFloorStatus,
+    assignReservationToTable,
+    releaseTable,
     isTableReserved,
     getReservationById,
     addReservation,

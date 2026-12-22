@@ -1,203 +1,426 @@
 <script setup>
-import { RouterLink } from 'vue-router'
+import { ref, computed } from 'vue'
 import {
-  ClipboardList,
-  CalendarDays,
-  CheckCircle,
-  Clock,
+  ChevronLeft,
+  ChevronRight,
   Plus,
-  Users,
-  ArrowRight,
+  Calendar,
+  Clock,
+  CheckCircle2,
+  X,
 } from 'lucide-vue-next'
-import StatCard from '../components/StatCard.vue'
-import StatusBadge from '../components/StatusBadge.vue'
-import { useReservationStore, getTodayISO } from '../stores/reservationStore'
+import ReservationSidebar from '../components/ReservationSidebar.vue'
+import RestaurantFloorPlan from '../components/RestaurantFloorPlan.vue'
+import TableDetailModal from '../components/TableDetailModal.vue'
+import AddGuestModal from '../components/AddGuestModal.vue'
+import {
+  useReservationStore,
+  RESTAURANT_AREAS,
+  TIME_SLOTS,
+  getTodayISO,
+} from '../stores/reservationStore'
 
 const {
   tables,
-  totalReservations,
-  todayReservations,
-  availableTablesTodayCount,
-  reservedTablesTodayCount,
-  recentReservations,
-  averageRating,
-  feedbackList,
+  reservations,
+  getTableReservation,
+  getTableFloorStatus,
+  updateReservationStatus,
+  deleteReservation,
+  toggleBlockTable,
+  assignReservationToTable,
+  releaseTable,
 } = useReservationStore()
 
-const today = getTodayISO()
+const selectedDate = ref(getTodayISO())
+const selectedTime = ref('') // '' = All day view
+const activeArea = ref(RESTAURANT_AREAS[0])
+const selectedReservationId = ref(null)
+const highlightedTableNumber = ref(null)
+
+// Modals state
+const detailModalOpen = ref(false)
+const activeTable = ref(null)
+
+const addGuestOpen = ref(false)
+const addGuestInitialTable = ref('')
+const editingReservation = ref(null)
+
+const toastMessage = ref('')
+let toastTimer = null
+
+function showToast(msg) {
+  toastMessage.value = msg
+  if (toastTimer) clearTimeout(toastTimer)
+  toastTimer = setTimeout(() => {
+    toastMessage.value = ''
+  }, 3500)
+}
+
+// Date Navigation
+function shiftDate(days) {
+  const [y, m, d] = selectedDate.value.split('-').map(Number)
+  const dateObj = new Date(y, m - 1, d)
+  dateObj.setDate(dateObj.getDate() + days)
+  const year = dateObj.getFullYear()
+  const month = String(dateObj.getMonth() + 1).padStart(2, '0')
+  const day = String(dateObj.getDate()).padStart(2, '0')
+  selectedDate.value = `${year}-${month}-${day}`
+  highlightedTableNumber.value = null
+  selectedReservationId.value = null
+}
+
+function goToday() {
+  selectedDate.value = getTodayISO()
+}
+
+const formattedDateLabel = computed(() => {
+  const [y, m, d] = selectedDate.value.split('-').map(Number)
+  const dateObj = new Date(y, m - 1, d)
+  return dateObj.toLocaleDateString('en-US', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  })
+})
+
+const isToday = computed(() => selectedDate.value === getTodayISO())
+
+// Reservations on selectedDate for assigning to free tables
+const dateActiveReservations = computed(() => {
+  return reservations.value.filter(
+    (r) =>
+      r.date === selectedDate.value &&
+      r.status !== 'Cancelled' &&
+      r.status !== 'Completed'
+  )
+})
+
+// Active table modal computed state
+const activeTableStatus = computed(() => {
+  if (!activeTable.value) return 'Free'
+  return getTableFloorStatus(
+    activeTable.value.number,
+    selectedDate.value,
+    selectedTime.value || null
+  )
+})
+
+const activeTableReservation = computed(() => {
+  if (!activeTable.value) return null
+  return getTableReservation(
+    activeTable.value.number,
+    selectedDate.value,
+    selectedTime.value || null
+  )
+})
+
+// Sidebar interactions
+function handleSelectReservation(res) {
+  selectedReservationId.value = res.id
+  highlightedTableNumber.value = res.tableNumber
+  const tableObj = tables.value.find((t) => t.number === res.tableNumber)
+  if (tableObj) {
+    activeArea.value = tableObj.area
+    activeTable.value = tableObj
+    detailModalOpen.value = true
+  }
+}
+
+function handleSidebarCheckIn(res) {
+  updateReservationStatus(res.id, 'Seated')
+  showToast(`${res.name} checked in at Table ${res.tableNumber}.`)
+}
+
+function handleSidebarConfirm(res) {
+  updateReservationStatus(res.id, 'Confirmed')
+  showToast(`Reservation for ${res.name} confirmed.`)
+}
+
+function handleSidebarRelease(res) {
+  updateReservationStatus(res.id, 'Completed')
+  showToast(`Table ${res.tableNumber} released (${res.name} completed).`)
+}
+
+function handleSidebarEdit(res) {
+  editingReservation.value = res
+  addGuestInitialTable.value = ''
+  addGuestOpen.value = true
+}
+
+function handleSidebarCancel(res) {
+  updateReservationStatus(res.id, 'Cancelled')
+  showToast(`Reservation for ${res.name} cancelled; Table ${res.tableNumber} is now free.`)
+}
+
+function handleSidebarDelete(res) {
+  if (confirm(`Delete reservation ${res.id} for ${res.name}?`)) {
+    deleteReservation(res.id)
+    if (selectedReservationId.value === res.id) {
+      selectedReservationId.value = null
+      highlightedTableNumber.value = null
+    }
+    showToast(`Reservation ${res.id} deleted.`)
+  }
+}
+
+// Floor plan interactions
+function handleSelectTable(table) {
+  activeTable.value = table
+  highlightedTableNumber.value = table.number
+  detailModalOpen.value = true
+}
+
+function handleModalCheckIn(res) {
+  updateReservationStatus(res.id, 'Seated')
+  showToast(`${res.name} checked in at Table ${res.tableNumber}.`)
+}
+
+function handleModalChangeStatus({ id, status }) {
+  updateReservationStatus(id, status)
+  showToast(`Reservation ${id} updated to ${status}.`)
+}
+
+function handleModalReleaseTable(table) {
+  releaseTable(table.number, selectedDate.value, selectedTime.value || null)
+  showToast(`Table ${table.number} has been released.`)
+}
+
+function handleModalToggleBlock(table) {
+  toggleBlockTable(table.number, selectedDate.value)
+  const nowBlocked = getTableFloorStatus(table.number, selectedDate.value) === 'Blocked'
+  showToast(
+    nowBlocked
+      ? `Table ${table.number} blocked for ${selectedDate.value}.`
+      : `Table ${table.number} unblocked.`
+  )
+}
+
+function handleModalAssignReservation({ reservationId, tableNumber }) {
+  assignReservationToTable(reservationId, tableNumber)
+  showToast(`Reservation ${reservationId} assigned to Table ${tableNumber}.`)
+}
+
+function handleAddGuestOpen(table = null) {
+  editingReservation.value = null
+  addGuestInitialTable.value = table ? table.number : ''
+  detailModalOpen.value = false
+  addGuestOpen.value = true
+}
+
+function handleEditFromTableModal(res) {
+  detailModalOpen.value = false
+  editingReservation.value = res
+  addGuestInitialTable.value = ''
+  addGuestOpen.value = true
+}
+
+function handleGuestSaved({ mode, reservation }) {
+  selectedDate.value = reservation.date
+  const tableObj = tables.value.find((t) => t.number === reservation.tableNumber)
+  if (tableObj) {
+    activeArea.value = tableObj.area
+  }
+  highlightedTableNumber.value = reservation.tableNumber
+  selectedReservationId.value = reservation.id
+  showToast(
+    mode === 'edit'
+      ? `Updated reservation for ${reservation.name} (${reservation.tableNumber}).`
+      : `Added ${reservation.name} at Table ${reservation.tableNumber} (${reservation.time}).`
+  )
+}
 </script>
 
 <template>
-  <div class="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-    <!-- Header -->
-    <div class="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-      <div>
-        <p class="text-xs font-semibold uppercase tracking-[0.2em] text-gold-600">
-          Operations Overview · {{ today }}
-        </p>
-        <h1 class="mt-1 font-serif text-3xl font-bold text-forest-900 sm:text-4xl">
-          Staff Dashboard
-        </h1>
-        <p class="mt-2 text-sm text-stone-600">
-          Live summary of reservations, table occupancy, and recent guest bookings.
-        </p>
+  <!-- Sage Green Outer Background -->
+  <div class="min-h-[calc(100vh-4.5rem)] bg-[#c8d5c3] px-3 py-5 sm:px-6 sm:py-7 lg:px-8">
+    <!-- Large Cream-Colored Dashboard Container -->
+    <div class="mx-auto max-w-[1400px] overflow-hidden rounded-3xl border border-[#e3decb] bg-[#fcfbf7] shadow-xl">
+      <!-- Toast Notification -->
+      <div
+        v-if="toastMessage"
+        class="flex items-center justify-between border-b border-emerald-200 bg-emerald-50/90 px-6 py-2.5 text-xs font-medium text-emerald-900"
+      >
+        <div class="flex items-center gap-2">
+          <CheckCircle2 :size="15" class="text-emerald-700" />
+          <span>{{ toastMessage }}</span>
+        </div>
+        <button
+          type="button"
+          class="rounded p-0.5 text-emerald-700 hover:bg-emerald-100"
+          @click="toastMessage = ''"
+        >
+          <X :size="14" />
+        </button>
       </div>
 
-      <div class="flex flex-wrap gap-3">
-        <RouterLink
-          to="/tables"
-          class="inline-flex items-center gap-2 rounded-lg border border-cream-300 bg-white px-4 py-2.5 text-sm font-semibold text-forest-900 hover:bg-cream-100"
-        >
-          Check Tables
-        </RouterLink>
-        <RouterLink
-          to="/reserve"
-          class="inline-flex items-center gap-2 rounded-lg bg-forest-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-forest-800"
-        >
-          <Plus :size="16" />
-          New Reservation
-        </RouterLink>
+      <!-- Two-Column Dashboard Layout -->
+      <div class="grid grid-cols-1 lg:grid-cols-12">
+        <!-- LEFT SIDEBAR -->
+        <div class="lg:col-span-4 xl:col-span-3">
+          <ReservationSidebar
+            :reservations="reservations"
+            :selected-date="selectedDate"
+            :selected-reservation-id="selectedReservationId"
+            @select-reservation="handleSelectReservation"
+            @check-in="handleSidebarCheckIn"
+            @confirm="handleSidebarConfirm"
+            @release="handleSidebarRelease"
+            @edit="handleSidebarEdit"
+            @cancel="handleSidebarCancel"
+            @delete="handleSidebarDelete"
+          />
+        </div>
+
+        <!-- MAIN CONTENT -->
+        <div class="flex flex-col gap-5 p-5 sm:p-7 lg:col-span-8 xl:col-span-9">
+          <!-- Dashboard Header -->
+          <header class="flex flex-col justify-between gap-4 border-b border-[#ebe6da] pb-5 xl:flex-row xl:items-center">
+            <div>
+              <p class="text-[11px] font-semibold uppercase tracking-[0.2em] text-gold-600">
+                Olive &amp; Ember · Floor Operations
+              </p>
+              <h1 class="mt-0.5 font-serif text-2xl font-bold text-forest-950 sm:text-3xl">
+                Table Reservation Dashboard
+              </h1>
+            </div>
+
+            <!-- Date Navigation, Time Filter & Add Guest -->
+            <div class="flex flex-wrap items-center gap-2.5">
+              <!-- Date Navigation -->
+              <div class="flex items-center rounded-2xl border border-[#e3decb] bg-white p-1 shadow-2xs">
+                <button
+                  type="button"
+                  class="rounded-xl p-1.5 text-stone-600 transition-colors hover:bg-cream-100 hover:text-forest-950"
+                  aria-label="Previous day"
+                  @click="shiftDate(-1)"
+                >
+                  <ChevronLeft :size="16" />
+                </button>
+
+                <label class="relative flex cursor-pointer items-center gap-2 px-2.5 text-xs font-semibold text-forest-950">
+                  <Calendar :size="14" class="text-forest-700" />
+                  <span>{{ formattedDateLabel }}</span>
+                  <input
+                    v-model="selectedDate"
+                    type="date"
+                    class="absolute inset-0 cursor-pointer opacity-0"
+                    aria-label="Select date"
+                  />
+                </label>
+
+                <button
+                  type="button"
+                  class="rounded-xl p-1.5 text-stone-600 transition-colors hover:bg-cream-100 hover:text-forest-950"
+                  aria-label="Next day"
+                  @click="shiftDate(1)"
+                >
+                  <ChevronRight :size="16" />
+                </button>
+              </div>
+
+              <button
+                v-if="!isToday"
+                type="button"
+                class="rounded-xl border border-[#e3decb] bg-white px-3 py-2 text-xs font-semibold text-forest-800 hover:bg-cream-100"
+                @click="goToday"
+              >
+                Today
+              </button>
+
+              <!-- Optional Time Slot Filter -->
+              <div class="relative flex items-center rounded-2xl border border-[#e3decb] bg-white px-3 py-2 shadow-2xs">
+                <Clock :size="14" class="mr-1.5 text-stone-400" />
+                <select
+                  v-model="selectedTime"
+                  aria-label="Filter floor plan by time slot"
+                  class="bg-transparent text-xs font-semibold text-stone-700 outline-none"
+                >
+                  <option value="">All Service Times</option>
+                  <option v-for="slot in TIME_SLOTS" :key="slot" :value="slot">
+                    {{ slot }}
+                  </option>
+                </select>
+              </div>
+
+              <!-- Add Guest Button -->
+              <button
+                type="button"
+                class="inline-flex items-center gap-1.5 rounded-2xl bg-forest-900 px-4 py-2.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-forest-800"
+                @click="handleAddGuestOpen(null)"
+              >
+                <Plus :size="15" />
+                Add Guest
+              </button>
+            </div>
+          </header>
+
+          <!-- Restaurant Area Tabs -->
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="inline-flex flex-wrap gap-1.5 rounded-2xl bg-[#efeae0] p-1">
+              <button
+                v-for="area in RESTAURANT_AREAS"
+                :key="area"
+                type="button"
+                class="rounded-xl px-4 py-2 text-xs font-semibold transition-all"
+                :class="
+                  activeArea === area
+                    ? 'bg-white text-forest-950 shadow-xs'
+                    : 'text-stone-600 hover:text-forest-900'
+                "
+                @click="activeArea = area"
+              >
+                {{ area }}
+              </button>
+            </div>
+
+            <p class="text-xs text-stone-500">
+              Click any table to view guest details, check in, or manage availability.
+            </p>
+          </div>
+
+          <!-- Interactive Restaurant Floor Plan -->
+          <RestaurantFloorPlan
+            :area="activeArea"
+            :tables="tables"
+            :selected-date="selectedDate"
+            :selected-time="selectedTime"
+            :highlighted-table-number="highlightedTableNumber"
+            :get-table-status="getTableFloorStatus"
+            :get-table-reservation="getTableReservation"
+            @select-table="handleSelectTable"
+          />
+        </div>
       </div>
     </div>
 
-    <!-- Key Statistics Cards -->
-    <section class="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-      <StatCard
-        title="Total Reservations"
-        :value="totalReservations"
-        subtitle="All stored bookings"
-        tone="forest"
-      >
-        <template #icon><ClipboardList :size="22" /></template>
-      </StatCard>
+    <!-- Table Detail Modal -->
+    <TableDetailModal
+      :open="detailModalOpen"
+      :table="activeTable"
+      :status="activeTableStatus"
+      :reservation="activeTableReservation"
+      :selected-date="selectedDate"
+      :assignable-reservations="dateActiveReservations"
+      @close="detailModalOpen = false"
+      @check-in="handleModalCheckIn"
+      @change-status="handleModalChangeStatus"
+      @release-table="handleModalReleaseTable"
+      @toggle-block="handleModalToggleBlock"
+      @assign-reservation="handleModalAssignReservation"
+      @add-guest-to-table="handleAddGuestOpen"
+      @edit-reservation="handleEditFromTableModal"
+    />
 
-      <StatCard
-        title="Today's Reservations"
-        :value="todayReservations.length"
-        subtitle="Scheduled for today"
-        tone="gold"
-      >
-        <template #icon><CalendarDays :size="22" /></template>
-      </StatCard>
-
-      <StatCard
-        title="Available Tables"
-        :value="availableTablesTodayCount"
-        :subtitle="`Out of ${tables.length} total tables`"
-        tone="emerald"
-      >
-        <template #icon><CheckCircle :size="22" /></template>
-      </StatCard>
-
-      <StatCard
-        title="Reserved Tables"
-        :value="reservedTablesTodayCount"
-        subtitle="Booked for today"
-        tone="rose"
-      >
-        <template #icon><Clock :size="22" /></template>
-      </StatCard>
-    </section>
-
-    <!-- Main Dashboard Content -->
-    <div class="mt-8 grid gap-6 lg:grid-cols-12">
-      <!-- Recent Reservations -->
-      <section class="rounded-2xl border border-cream-200 bg-white p-6 shadow-xs lg:col-span-8">
-        <div class="mb-5 flex items-center justify-between">
-          <div>
-            <h2 class="font-serif text-xl font-bold text-forest-900">Recent Reservations</h2>
-            <p class="text-xs text-stone-500">Latest 5 bookings recorded in the system</p>
-          </div>
-          <RouterLink
-            to="/manage"
-            class="inline-flex items-center gap-1 text-xs font-semibold text-forest-800 hover:underline"
-          >
-            Manage All
-            <ArrowRight :size="14" />
-          </RouterLink>
-        </div>
-
-        <div v-if="recentReservations.length > 0" class="divide-y divide-cream-100">
-          <div
-            v-for="res in recentReservations"
-            :key="res.id"
-            class="flex flex-col justify-between gap-3 py-3.5 sm:flex-row sm:items-center"
-          >
-            <div class="flex items-center gap-3.5">
-              <div
-                class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-forest-50 font-serif text-sm font-bold text-forest-900"
-              >
-                {{ res.tableNumber }}
-              </div>
-              <div>
-                <div class="flex items-center gap-2">
-                  <p class="text-sm font-semibold text-forest-900">{{ res.name }}</p>
-                  <span class="font-mono text-[11px] text-stone-400">{{ res.id }}</span>
-                </div>
-                <p class="text-xs text-stone-500">
-                  {{ res.date }} at {{ res.time }} ·
-                  <span class="inline-flex items-center gap-1">
-                    <Users :size="11" /> {{ res.guests }} guests
-                  </span>
-                </p>
-              </div>
-            </div>
-
-            <div class="flex items-center gap-3">
-              <StatusBadge :status="res.status" />
-              <RouterLink
-                :to="{ path: '/reserve', query: { edit: res.id } }"
-                class="text-xs font-semibold text-stone-600 hover:text-forest-900"
-              >
-                Edit
-              </RouterLink>
-            </div>
-          </div>
-        </div>
-
-        <div v-else class="py-10 text-center text-sm text-stone-500">
-          No reservations recorded yet.
-        </div>
-      </section>
-
-      <!-- Side Summary Panel -->
-      <aside class="space-y-5 lg:col-span-4">
-        <div class="rounded-2xl border border-cream-200 bg-white p-6 shadow-xs">
-          <h2 class="font-serif text-xl font-bold text-forest-900">Guest Satisfaction</h2>
-          <p class="mt-1 text-xs text-stone-500">Based on {{ feedbackList.length }} reviews</p>
-          <div class="mt-4 flex items-baseline gap-2">
-            <span class="font-serif text-4xl font-bold text-gold-600">{{ averageRating }}</span>
-            <span class="text-sm text-stone-500">/ 5.0 ★</span>
-          </div>
-          <RouterLink
-            to="/feedback"
-            class="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-forest-800 hover:underline"
-          >
-            View Guest Feedback →
-          </RouterLink>
-        </div>
-
-        <div class="rounded-2xl border border-cream-200 bg-forest-900 p-6 text-cream-100">
-          <h3 class="font-serif text-lg font-semibold text-white">Quick Staff Actions</h3>
-          <ul class="mt-4 space-y-2.5 text-sm">
-            <li>
-              <RouterLink to="/manage" class="block rounded-lg bg-forest-800 px-3.5 py-2 hover:bg-forest-700">
-                → Update Reservation Statuses
-              </RouterLink>
-            </li>
-            <li>
-              <RouterLink to="/tables" class="block rounded-lg bg-forest-800 px-3.5 py-2 hover:bg-forest-700">
-                → Inspect Floor Table Status
-              </RouterLink>
-            </li>
-            <li>
-              <RouterLink to="/contact" class="block rounded-lg bg-forest-800 px-3.5 py-2 hover:bg-forest-700">
-                → View Customer Inquiries
-              </RouterLink>
-            </li>
-          </ul>
-        </div>
-      </aside>
-    </div>
+    <!-- Add / Edit Guest Modal -->
+    <AddGuestModal
+      :open="addGuestOpen"
+      :initial-date="selectedDate"
+      :initial-table="addGuestInitialTable"
+      :editing-reservation="editingReservation"
+      @close="addGuestOpen = false"
+      @saved="handleGuestSaved"
+    />
   </div>
 </template>
