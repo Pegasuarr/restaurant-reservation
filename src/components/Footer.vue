@@ -58,7 +58,7 @@ import { MapPin, Phone, Clock, Mail } from 'lucide-vue-next'
     </div>
 
     <div class="border-t border-forest-800/80 px-4 py-4 text-center text-xs text-cream-200/60">
-      © 2026 Olive &amp; Ember Restaurant · Web Development I Mini Project (Vue.js 3 + Tailwind CSS + LocalStorage)
+     
     </div>
   </footer>
 </template>
