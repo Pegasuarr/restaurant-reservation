@@ -7,7 +7,24 @@ const STORAGE_KEYS = {
   BLOCKED_TABLES: 'olive_ember_blocked_tables_v1',
 }
 
-export const RESTAURANT_AREAS = ['Main Dining', 'VIP Room', 'Event Hall']
+export const RESTAURANT_AREAS = [
+  'All Zones',
+  'Window',
+  'Main Dining',
+  'Garden Patio',
+  'Private Alcove',
+  "Chef's Counter",
+  'Private Dining',
+]
+
+export const DINING_ZONES = [
+  'Window',
+  'Main Dining',
+  'Garden Patio',
+  'Private Alcove',
+  "Chef's Counter",
+  'Private Dining',
+]
 
 export const TIME_SLOTS = [
   '11:30',
@@ -29,20 +46,16 @@ export const RESERVATION_STATUSES = [
 ]
 
 export const RESTAURANT_TABLES = [
-  { number: 'T1', name: 'Window Alcove 1', capacity: 2, zone: 'Window', area: 'Main Dining', shape: 'round', description: 'Intimate corner table overlooking the courtyard.' },
-  { number: 'T2', name: 'Window Alcove 2', capacity: 2, zone: 'Window', area: 'Main Dining', shape: 'round', description: 'Bright two-top with warm evening candlelight.' },
-  { number: 'T3', name: 'Main Hall 3', capacity: 4, zone: 'Main Dining', area: 'Main Dining', shape: 'square', description: 'Classic oak dining table near the open hearth.' },
-  { number: 'T4', name: 'Main Hall 4', capacity: 4, zone: 'Main Dining', area: 'Main Dining', shape: 'square', description: 'Central dining table ideal for family or friends.' },
-  { number: 'T7', name: 'Main Hall 7', capacity: 6, zone: 'Main Dining', area: 'Main Dining', shape: 'rectangle', description: 'Generous booth-style seating in the main hall.' },
-  { number: 'T9', name: "Chef's Counter 9", capacity: 2, zone: "Chef's Counter", area: 'Main Dining', shape: 'round', description: 'Front-row seats facing our wood-fired kitchen.' },
-  { number: 'T5', name: 'Garden Patio 5', capacity: 4, zone: 'Garden Patio', area: 'VIP Room', shape: 'square', description: 'Breezy terrace seating surrounded by olive trees.' },
-  { number: 'T6', name: 'Garden Patio 6', capacity: 6, zone: 'Garden Patio', area: 'VIP Room', shape: 'rectangle', description: 'Spacious outdoor table under string lights.' },
-  { number: 'T8', name: 'Private Alcove 8', capacity: 8, zone: 'Private Alcove', area: 'VIP Room', shape: 'rectangle', description: 'Semi-private dining area for celebrations.' },
-  { number: 'T11', name: 'Velvet Lounge 11', capacity: 4, zone: 'VIP Lounge', area: 'VIP Room', shape: 'round', description: 'Cozy round VIP table with sommelier service.' },
-  { number: 'T10', name: 'Grand Table 10', capacity: 10, zone: 'Private Dining', area: 'Event Hall', shape: 'rectangle', description: 'Full private dining room for group banquets.' },
-  { number: 'T12', name: 'Banquet Round 12', capacity: 6, zone: 'Event Hall', area: 'Event Hall', shape: 'round', description: 'Circular banquet table for group gatherings.' },
-  { number: 'T13', name: 'Banquet Round 13', capacity: 6, zone: 'Event Hall', area: 'Event Hall', shape: 'round', description: 'Circular banquet table near the stage.' },
-  { number: 'T14', name: 'Terrace Long 14', capacity: 8, zone: 'Event Hall', area: 'Event Hall', shape: 'rectangle', description: 'Long communal table for private events.' },
+  { number: 'T1', name: 'Window Alcove 1', capacity: 2, zone: 'Window', area: 'Window', shape: 'round', furnitureType: 'Round', description: 'Intimate corner table overlooking the courtyard.' },
+  { number: 'T2', name: 'Window Alcove 2', capacity: 2, zone: 'Window', area: 'Window', shape: 'round', furnitureType: 'Round', description: 'Bright two-top with warm evening candlelight.' },
+  { number: 'T3', name: 'Main Hall 3', capacity: 4, zone: 'Main Dining', area: 'Main Dining', shape: 'square', furnitureType: 'Square', description: 'Classic oak dining table near the open hearth.' },
+  { number: 'T4', name: 'Main Hall 4', capacity: 4, zone: 'Main Dining', area: 'Main Dining', shape: 'square', furnitureType: 'Square', description: 'Central dining table ideal for family or friends.' },
+  { number: 'T5', name: 'Garden Patio 5', capacity: 4, zone: 'Garden Patio', area: 'Garden Patio', shape: 'square', furnitureType: 'Square', description: 'Breezy terrace seating surrounded by olive trees.' },
+  { number: 'T6', name: 'Garden Patio 6', capacity: 6, zone: 'Garden Patio', area: 'Garden Patio', shape: 'rectangle', furnitureType: 'Rectangular', description: 'Spacious outdoor table under string lights.' },
+  { number: 'T7', name: 'Main Hall 7', capacity: 6, zone: 'Main Dining', area: 'Main Dining', shape: 'rectangle', furnitureType: 'Rectangular', description: 'Generous booth-style seating in the main hall.' },
+  { number: 'T8', name: 'Private Alcove 8', capacity: 8, zone: 'Private Alcove', area: 'Private Alcove', shape: 'large-rectangle', furnitureType: 'Large Rectangular', description: 'Semi-private dining area for celebrations.' },
+  { number: 'T9', name: "Chef's Counter 9", capacity: 2, zone: "Chef's Counter", area: "Chef's Counter", shape: 'counter', furnitureType: 'Counter Seating', description: 'Front-row seats facing our wood-fired kitchen.' },
+  { number: 'T10', name: 'Grand Table 10', capacity: 10, zone: 'Private Dining', area: 'Private Dining', shape: 'banquet', furnitureType: 'Large Banquet Table', description: 'Full private dining room for group banquets.' },
 ]
 
 export function getTodayISO() {

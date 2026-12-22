@@ -1,9 +1,12 @@
 <script setup>
 import { ref } from 'vue'
-import { RouterLink, useRoute } from 'vue-router'
-import { Menu, X, CalendarCheck } from 'lucide-vue-next'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { Menu, X, CalendarCheck, LogIn, LogOut, User } from 'lucide-vue-next'
+import { useAuthStore } from '../stores/authStore'
 
 const route = useRoute()
+const router = useRouter()
+const { currentUser, isAuthenticated, logout } = useAuthStore()
 const mobileOpen = ref(false)
 
 const navLinks = [
@@ -22,6 +25,14 @@ function isActive(path) {
 
 function closeMenu() {
   mobileOpen.value = false
+}
+
+function handleLogout() {
+  logout()
+  closeMenu()
+  if (route.path === '/login') {
+    router.push('/')
+  }
 }
 </script>
 
@@ -63,7 +74,33 @@ function closeMenu() {
       </nav>
 
       <!-- Desktop CTA & Mobile Toggle -->
-      <div class="flex items-center gap-3">
+      <div class="flex items-center gap-2.5">
+        <RouterLink
+          v-if="!isAuthenticated"
+          to="/login"
+          class="hidden items-center gap-1.5 rounded-lg border border-cream-200/30 px-3 py-2 text-xs font-semibold text-cream-100 transition-colors hover:bg-forest-800 sm:inline-flex"
+        >
+          <LogIn :size="14" />
+          Staff Login
+        </RouterLink>
+        <div v-else class="hidden items-center gap-2 sm:flex">
+          <RouterLink
+            to="/login"
+            class="inline-flex items-center gap-1.5 rounded-lg bg-forest-800 px-3 py-1.5 text-xs font-medium text-cream-100 hover:bg-forest-700"
+          >
+            <User :size="13" class="text-gold-400" />
+            <span>{{ currentUser.name }}</span>
+          </RouterLink>
+          <button
+            type="button"
+            class="inline-flex items-center gap-1 rounded-lg border border-cream-200/25 px-2.5 py-1.5 text-xs font-medium text-cream-200 hover:bg-forest-800 hover:text-white"
+            title="Sign Out"
+            @click="handleLogout"
+          >
+            <LogOut :size="13" />
+          </button>
+        </div>
+
         <RouterLink
           to="/reserve"
           class="hidden items-center gap-2 rounded-lg bg-gold-500 px-4 py-2 text-sm font-semibold text-forest-950 transition-colors hover:bg-gold-400 sm:inline-flex"
@@ -110,6 +147,24 @@ function closeMenu() {
           <CalendarCheck :size="16" />
           Book a Table
         </RouterLink>
+        <RouterLink
+          v-if="!isAuthenticated"
+          to="/login"
+          class="mt-1 inline-flex items-center justify-center gap-2 rounded-lg border border-cream-200/30 px-4 py-2 text-sm font-medium text-cream-100 hover:bg-forest-800 sm:hidden"
+          @click="closeMenu"
+        >
+          <LogIn :size="15" />
+          Staff Login
+        </RouterLink>
+        <button
+          v-else
+          type="button"
+          class="mt-1 inline-flex items-center justify-center gap-2 rounded-lg border border-cream-200/30 px-4 py-2 text-sm font-medium text-cream-100 hover:bg-forest-800 sm:hidden"
+          @click="handleLogout"
+        >
+          <LogOut :size="15" />
+          Sign Out ({{ currentUser.name }})
+        </button>
       </nav>
     </div>
   </header>

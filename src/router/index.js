@@ -7,6 +7,7 @@ import ManageReservationsView from '../views/ManageReservationsView.vue'
 import DashboardView from '../views/DashboardView.vue'
 import ContactView from '../views/ContactView.vue'
 import FeedbackView from '../views/FeedbackView.vue'
+import LoginView from '../views/LoginView.vue'
 
 const routes = [
   {
@@ -50,6 +51,12 @@ const routes = [
     name: 'feedback',
     component: FeedbackView,
     meta: { title: 'Guest Feedback' },
+  },
+  {
+    path: '/login',
+    name: 'login',
+    component: LoginView,
+    meta: { title: 'Staff Login' },
   },
 ]
 

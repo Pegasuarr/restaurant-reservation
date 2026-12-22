@@ -11,7 +11,7 @@ import {
 } from 'lucide-vue-next'
 import ReservationSidebar from '../components/ReservationSidebar.vue'
 import RestaurantFloorPlan from '../components/RestaurantFloorPlan.vue'
-import TableDetailModal from '../components/TableDetailModal.vue'
+import TableDetailPanel from '../components/TableDetailPanel.vue'
 import AddGuestModal from '../components/AddGuestModal.vue'
 import {
   useReservationStore,
@@ -395,8 +395,8 @@ function handleGuestSaved({ mode, reservation }) {
       </div>
     </div>
 
-    <!-- Table Detail Modal -->
-    <TableDetailModal
+    <!-- Table Detail Panel -->
+    <TableDetailPanel
       :open="detailModalOpen"
       :table="activeTable"
       :status="activeTableStatus"

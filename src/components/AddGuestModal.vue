@@ -4,7 +4,7 @@ import { X, CalendarCheck, AlertCircle } from 'lucide-vue-next'
 import {
   useReservationStore,
   TIME_SLOTS,
-  RESTAURANT_AREAS,
+  DINING_ZONES,
   getTodayISO,
 } from '../stores/reservationStore'
 
@@ -307,8 +307,8 @@ function handleSubmit() {
                 class="mt-1 w-full rounded-xl border border-[#e2dccb] bg-white px-3.5 py-2 text-sm text-stone-800 outline-none focus:border-forest-700"
                 @change="syncDefaultTable"
               >
-                <option v-for="area in RESTAURANT_AREAS" :key="area" :value="area">
-                  {{ area }}
+                <option v-for="zone in DINING_ZONES" :key="zone" :value="zone">
+                  {{ zone }}
                 </option>
               </select>
             </div>
